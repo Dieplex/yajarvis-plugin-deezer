@@ -14,7 +14,6 @@ const GW_LIGHT_URL: &str = "https://www.deezer.com/ajax/gw-light.php";
 const MEDIA_GET_URL: &str = "https://media.deezer.com/v1/get_url";
 const PUBLIC_API_BASE: &str = "https://api.deezer.com";
 
-const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 const SESSION_TTL: Duration = Duration::from_secs(20 * 60);
 
 const BROWSER_USER_AGENT: &str =
@@ -48,10 +47,9 @@ impl DeezerClient {
         guard.remove(key);
     }
 
-    /// Создаёт HTTP-клиент с актуальным маршрутом из `crate::net::current_route()`.
-    fn http_client(&self) -> Result<reqwest::Client, String> {
-        let route = crate::net::current_route();
-        crate::net::build_http_client(&route, HTTP_TIMEOUT, false)
+    /// Возвращает кэшированный HTTP-клиент с актуальным маршрутом VPN от ядра YaJarvis.
+    async fn http_client(&self) -> Result<reqwest::Client, String> {
+        crate::net::api_client().await
     }
 
     /// Получить данные пользователя и токены сессии через `deezer.getUserData`.
@@ -75,7 +73,7 @@ impl DeezerClient {
                 }
         }
 
-        let client = self.http_client()?;
+        let client = self.http_client().await?;
         let url = format!("{GW_LIGHT_URL}?method=deezer.getUserData&input=3&api_version=1.0&api_token=");
         let resp = client
             .post(&url)
@@ -115,7 +113,7 @@ impl DeezerClient {
         let mut cached = self.get_cached_session(arl_trimmed, false).await?;
 
         for attempt in 0..2 {
-            let client = self.http_client()?;
+            let client = self.http_client().await?;
             let url = format!(
                 "{GW_LIGHT_URL}?method={}&input=3&api_version=1.0&api_token={}",
                 urlencoding::encode(method),
@@ -170,7 +168,7 @@ impl DeezerClient {
 
     /// Выполняет GET-запрос к публичному `https://api.deezer.com/...`.
     async fn public_get(&self, path_and_query: &str) -> Result<Value, String> {
-        let client = self.http_client()?;
+        let client = self.http_client().await?;
         let url = if path_and_query.starts_with("http://") || path_and_query.starts_with("https://") {
             path_and_query.to_string()
         } else {
@@ -250,7 +248,7 @@ impl DeezerClient {
                 "track_tokens": [track_token],
             });
 
-            let client = self.http_client()?;
+            let client = self.http_client().await?;
             let resp = client
                 .post(MEDIA_GET_URL)
                 .header(USER_AGENT, BROWSER_USER_AGENT)

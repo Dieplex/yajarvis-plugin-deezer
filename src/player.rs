@@ -338,6 +338,7 @@ impl Player {
 
     pub async fn shutdown(&self) {
         self.halt(false).await;
+        crate::net::close();
     }
 
     pub fn accounts_store(&self) -> Arc<Mutex<AccountStore>> {
@@ -1584,7 +1585,12 @@ impl Player {
             "базовый доступ (полные треки могут быть ограничены без подписки)"
         };
 
-        let msg = format!("Deezer подключён: {who}, {quality_note}.");
+        let route_note = match crate::net::current_route() {
+            crate::net::Route::Vpn { .. } => " (через VPN)",
+            _ => "",
+        };
+
+        let msg = format!("Deezer подключён{route_note}: {who}, {quality_note}.");
         Ok((updated, msg))
     }
 

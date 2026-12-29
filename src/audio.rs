@@ -24,7 +24,7 @@ use tokio::sync::{Mutex as AsyncMutex, Notify, mpsc};
 use tokio::task::JoinHandle;
 
 use crate::crypto::DeezerDecryptor;
-use crate::net::{Route, VPN_DOWN, current_route};
+use crate::net::stream_client;
 use crate::types::StreamInfo;
 
 /// Выходная частота дискретизации YaJarvis (48 kHz, stereo S16_LE).
@@ -45,7 +45,6 @@ const MAX_DRAIN_ITERS: usize = 50;
 const MINI1_PCM_PATH: &str = "/data/opt/jarvisd/mini1-pcm";
 /// Безопасный `PATH` для запуска `aplay` / `mini1-pcm` (Rule 5).
 const CLEAN_PATH_ENV: &str = "/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-const STREAM_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 /// Текущее состояние воспроизведения аудиодвижка.
 #[derive(Clone, Debug, Default)]
@@ -376,32 +375,6 @@ fn float_to_i16(sample: f32) -> i16 {
     }
     let clamped = sample.clamp(-1.0, 1.0);
     (clamped * i16::MAX as f32).round() as i16
-}
-
-fn build_stream_client(route: &Route) -> Result<reqwest::Client, String> {
-    if let Route::Blocked(reason) = route {
-        return Err(format!("{VPN_DOWN}: {reason}"));
-    }
-
-    // Без общего `.timeout(...)`: трек стримится минуты подряд.
-    let mut builder = reqwest::Client::builder()
-        .user_agent(STREAM_USER_AGENT)
-        .connect_timeout(Duration::from_secs(10))
-        .read_timeout(Duration::from_secs(20))
-        .tcp_keepalive(Duration::from_secs(20));
-
-    if let Route::Vpn { socks, user, pass } = route {
-        let mut proxy = reqwest::Proxy::all(format!("socks5h://{socks}"))
-            .map_err(|e| format!("неверный адрес SOCKS5 прокси '{socks}': {e}"))?;
-        if !user.is_empty() {
-            proxy = proxy.basic_auth(user, pass);
-        }
-        builder = builder.proxy(proxy);
-    }
-
-    builder
-        .build()
-        .map_err(|e| format!("не удалось создать потоковый HTTP-клиент: {e}"))
 }
 
 async fn send_to_pipe(
@@ -816,8 +789,7 @@ async fn run_playback_inner(
     cancel: Arc<AtomicBool>,
     cancel_notify: Arc<Notify>,
 ) -> Result<(), String> {
-    let route = current_route();
-    let client = build_stream_client(&route)?;
+    let client = stream_client().await?;
 
     let resp = tokio::select! {
         _ = cancel_notify.notified() => return Ok(()),
