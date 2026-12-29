@@ -75,9 +75,12 @@ jobs:
       - name: Generate SHA256SUMS and publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           cd artifacts
           sha256sum jarvis-plugin-arm64.zip jarvis-plugin-armv7.zip > SHA256SUMS
           gh release create "${GITHUB_REF_NAME}" \
             jarvis-plugin-arm64.zip jarvis-plugin-armv7.zip SHA256SUMS \
+            --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
             --title "${GITHUB_REF_NAME}" --generate-notes
