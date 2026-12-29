@@ -616,6 +616,19 @@ fn decode_blocking(
     Ok(())
 }
 
+/// `mini1-pcm` на Станции с Android принимает моно: сводим стерео S16_LE.
+#[cfg(target_os = "android")]
+fn to_mono(stereo: &[u8]) -> Vec<u8> {
+    stereo
+        .chunks_exact(4)
+        .flat_map(|frame| {
+            let left = i16::from_le_bytes([frame[0], frame[1]]) as i32;
+            let right = i16::from_le_bytes([frame[2], frame[3]]) as i32;
+            (((left + right) / 2) as i16).to_le_bytes()
+        })
+        .collect()
+}
+
 struct LocalSink {
     device: Option<String>,
     child: Option<Child>,
@@ -632,6 +645,8 @@ impl LocalSink {
     }
 
     fn spawn_command(device: Option<&str>) -> Command {
+        // На Android нет `aplay` и ALSA-устройств: звук всегда идёт в `mini1-pcm`.
+        let device = if cfg!(target_os = "android") { None } else { device };
         if let Some(dev) = device.filter(|d| !d.is_empty()) {
             let aplay = if Path::new("/usr/bin/aplay").exists() {
                 "/usr/bin/aplay"
@@ -693,6 +708,8 @@ impl LocalSink {
             return Ok(());
         }
         self.ensure_open(device).await?;
+        #[cfg(target_os = "android")]
+        let data = &to_mono(data)[..];
         let stdin = self
             .stdin
             .as_mut()
