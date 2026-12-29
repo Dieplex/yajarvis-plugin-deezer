@@ -1,0 +1,97 @@
+{
+  "id": "deezer",
+  "name": "Deezer",
+  "version": "0.1.0",
+  "description": "Поиск треков, Flow, «Любимые треки», плейлисты и альбомы Deezer с поддержкой нескольких аккаунтов и привязкой к голосу.",
+  "author": "Dieplex",
+  "homepage": "https://github.com/Dieplex/yajarvis-plugin-deezer",
+  "kind": "rust",
+  "arch": "arm64",
+  "main": "deezer-plugin",
+  "api": 2,
+  "category": "media",
+  "icon": "music",
+  "provides": [
+    "music",
+    "commands",
+    "tools"
+  ],
+  "permissions": [
+    "music.pcm",
+    "network"
+  ],
+  "min_core": "0.11.8",
+  "settings": [
+    {
+      "key": "arl",
+      "label": "ARL-токен Deezer",
+      "type": "password",
+      "required": false,
+      "hint": "Cookie arl из браузера после входа на deezer.com. Для нескольких профилей с привязкой к голосу используйте кнопку «Добавить аккаунт» или «Управление аккаунтами» ниже."
+    },
+    {
+      "key": "quality",
+      "label": "Качество звука",
+      "type": "select",
+      "options": [
+        "MP3_320",
+        "MP3_128",
+        "FLAC"
+      ],
+      "option_labels": {
+        "MP3_320": "Высокое (MP3 320 кбит/с)",
+        "MP3_128": "Стандартное (MP3 128 кбит/с)",
+        "FLAC": "Lossless (FLAC, нужна подписка HiFi)"
+      },
+      "default": "MP3_320",
+      "hint": "При недоступности выбранного формата плагин автоматически переключится на более низкий."
+    },
+    {
+      "key": "flow_mood",
+      "label": "Flow: настроение",
+      "type": "select",
+      "options": [
+        "default",
+        "workout",
+        "party",
+        "chill",
+        "melancholy",
+        "motivation",
+        "focus"
+      ],
+      "option_labels": {
+        "default": "Обычный Flow",
+        "workout": "Тренировка",
+        "party": "Вечеринка",
+        "chill": "Спокойное",
+        "melancholy": "Грустное",
+        "motivation": "Мотивация",
+        "focus": "Фокус"
+      },
+      "default": "default",
+      "hint": "Настроение бесконечного потока Deezer Flow по умолчанию."
+    }
+  ],
+  "actions": [
+    {
+      "id": "accounts-web",
+      "label": "Управление аккаунтами (веб)"
+    },
+    {
+      "id": "add-account",
+      "label": "Быстро добавить аккаунт"
+    },
+    {
+      "id": "check",
+      "label": "Проверить аккаунт"
+    },
+    {
+      "id": "flow",
+      "label": "Включить Flow"
+    },
+    {
+      "id": "arl-help",
+      "label": "Как получить ARL"
+    }
+  ]
+}

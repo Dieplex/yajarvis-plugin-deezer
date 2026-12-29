@@ -1,0 +1,8 @@
+/target
+/dist
+*.zip
+SHA256SUMS
+accounts.json
+history.json
+.env
+.env.*
