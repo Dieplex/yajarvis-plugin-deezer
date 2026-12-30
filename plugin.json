@@ -1,7 +1,7 @@
 {
   "id": "deezer",
   "name": "Deezer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Поиск треков, Flow, «Любимые треки», плейлисты и альбомы Deezer с поддержкой нескольких аккаунтов и привязкой к голосу.",
   "author": "Dieplex",
   "homepage": "https://github.com/Dieplex/yajarvis-plugin-deezer",
