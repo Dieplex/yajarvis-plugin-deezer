@@ -17,15 +17,22 @@ export CC_aarch64_linux_android="$bin/aarch64-linux-android23-clang"
 export CXX_aarch64_linux_android="$bin/aarch64-linux-android23-clang++"
 export AR_aarch64_linux_android="$bin/llvm-ar"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android23-clang"
+if [ ! -x "$CC_aarch64_linux_android" ]; then
+  echo "не найден компилятор Android NDK r25+: $CC_aarch64_linux_android" >&2
+  exit 1
+fi
 rustup target list --installed | grep -qx aarch64-linux-android || rustup target add aarch64-linux-android
 cargo build --locked --release --target aarch64-linux-android
 mkdir -p dist
 python3 - "$src" dist/jarvis-plugin-android-arm64.zip <<'PY'
 import json, sys, zipfile
-programs = {"deezer-plugin": "target/aarch64-linux-android/release/deezer-plugin"}
+with open("plugin.json", encoding="utf-8") as f:
+    binary = json.load(f)["main"]
+programs = {binary: f"target/aarch64-linux-android/release/{binary}"}
 src, out = sys.argv[1:]
 with zipfile.ZipFile(src) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
-    missing = set(programs) - set(old.namelist())
+    names = set(old.namelist())
+    missing = (set(programs) | {"plugin.json"}) - names
     if missing:
         sys.exit("в исходном пакете нет файлов: %s" % ", ".join(sorted(missing)))
     for item in old.infolist():
@@ -33,7 +40,7 @@ with zipfile.ZipFile(src) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED
         if item.filename == "plugin.json":
             manifest = json.loads(data)
             manifest["arch"] = "android-arm64"
-            data = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+            data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode()
         elif item.filename in programs:
             with open(programs[item.filename], "rb") as program:
                 data = program.read()

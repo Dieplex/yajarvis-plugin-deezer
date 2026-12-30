@@ -94,22 +94,26 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - run: rustup update stable --no-self-update && rustup target add aarch64-linux-android
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          git clone --depth=1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: build-android-arm64
       - name: Add the Android package to the release
         run: |
-          tag=$GITHUB_REF_NAME
-          [ "$GITHUB_REF_TYPE" = tag ] || tag=v$(jq -r .version plugin.json)
-          # Только к релизу, собранному из этого же коммита.
-          git ls-remote origin "refs/tags/$tag*" | grep -q "^$GITHUB_SHA" || exit 0
-          gh release download "$tag" --pattern jarvis-plugin-arm64.zip --pattern 'SHA256SUMS*' --dir release
+          tag="${GITHUB_REF_NAME}"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern jarvis-plugin-arm64.zip --pattern 'SHA256SUMS*' --dir release
           sh scripts/android.sh release/jarvis-plugin-arm64.zip
           cp dist/jarvis-plugin-android-arm64.zip release/
           cd release
           files=jarvis-plugin-android-arm64.zip
           for sums in SHA256SUMS*; do
             [ -f "$sums" ] || continue
-            sed -i '/jarvis-plugin-android-arm64.zip/d' "$sums"
+            sed -i '/jarvis-plugin-android-arm64\.zip/d' "$sums"
             sha256sum jarvis-plugin-android-arm64.zip >> "$sums"
             files="$files $sums"
           done

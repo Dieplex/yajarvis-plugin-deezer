@@ -617,16 +617,15 @@ fn decode_blocking(
 }
 
 /// `mini1-pcm` на Станции с Android принимает моно: сводим стерео S16_LE.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", test))]
 fn to_mono(stereo: &[u8]) -> Vec<u8> {
-    stereo
-        .chunks_exact(4)
-        .flat_map(|frame| {
-            let left = i16::from_le_bytes([frame[0], frame[1]]) as i32;
-            let right = i16::from_le_bytes([frame[2], frame[3]]) as i32;
-            (((left + right) / 2) as i16).to_le_bytes()
-        })
-        .collect()
+    let mut mono = Vec::with_capacity(stereo.len() / 2);
+    for frame in stereo.chunks_exact(4) {
+        let left = i16::from_le_bytes([frame[0], frame[1]]) as i32;
+        let right = i16::from_le_bytes([frame[2], frame[3]]) as i32;
+        mono.extend_from_slice(&(((left + right) / 2) as i16).to_le_bytes());
+    }
+    mono
 }
 
 struct LocalSink {
@@ -679,6 +678,12 @@ impl LocalSink {
     }
 
     async fn ensure_open(&mut self, device: Option<&str>) -> io::Result<()> {
+        // На Android нет `aplay` и ALSA-устройств: звук всегда идёт в `mini1-pcm`.
+        let device = if cfg!(target_os = "android") {
+            None
+        } else {
+            device
+        };
         let desired = device.filter(|d| !d.is_empty()).map(str::to_string);
         if self.stdin.is_some() && self.device == desired {
             return Ok(());
@@ -1154,5 +1159,29 @@ mod tests {
         assert_eq!(result, b"hello deezer audio!");
         // Subsequent reads continue returning 0 (EOF).
         assert_eq!(reader.read(&mut buf).unwrap(), 0);
+    }
+
+    #[test]
+    fn to_mono_downmixes_stereo_s16le() {
+        let mut stereo = Vec::new();
+        for (l, r) in [
+            (1000_i16, -1000_i16),
+            (1000, 3000),
+            (i16::MAX, i16::MAX),
+            (i16::MIN, i16::MIN),
+        ] {
+            stereo.extend_from_slice(&l.to_le_bytes());
+            stereo.extend_from_slice(&r.to_le_bytes());
+        }
+        // Trailing incomplete frame bytes should be ignored.
+        stereo.extend_from_slice(&[0x12, 0x34]);
+
+        let mono = to_mono(&stereo);
+        assert_eq!(mono.len(), 8);
+        let samples: Vec<i16> = mono
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        assert_eq!(samples, vec![0, 2000, i16::MAX, i16::MIN]);
     }
 }
